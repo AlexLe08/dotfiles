@@ -59,6 +59,7 @@ cask "beekeeper-studio"
 cask "figma"
 cask "kap"                      # screen recording; demo GIFs for READMEs and PRs
 cask "keycastr"                 # shows keystrokes on screen while recording
+brew "ffmpeg"                   # trim, crop, re-encode recordings (e.g. MOV -> MP4 for LinkedIn)
 
 # ---- Fonts ----
 cask "font-jetbrains-mono-nerd-font"
