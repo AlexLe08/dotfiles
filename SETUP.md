@@ -32,6 +32,8 @@ This document has two jobs:
 | `ghostty/config` | `~/.config/ghostty/config` | Font, Option-as-Alt, theme |
 | `mise/config.toml` | `~/.config/mise/config.toml` | Global Node, pnpm, Python |
 | `claude/settings.json` | `~/.claude/settings.json` | Claude Code user settings: update channel, Manual start mode |
+| `AGENTS.md`, `CLAUDE.md` | n/a | Rules for AI agents editing this repo (Claude Code reads `AGENTS.md` through `CLAUDE.md`) |
+| `docs/status.md` | n/a | Where an agent's work on this repo stands, for the next agent |
 | `vscode/extensions.txt` | n/a | Short core list of editor extensions |
 
 **Not in the repo, on purpose:**
@@ -44,6 +46,9 @@ This document has two jobs:
 | `~/.zshrc.local` | Machine-specific interactive settings (currently unused) |
 | `~/.ssh/config.local` | Machine-specific SSH includes (e.g. OrbStack's `orb` host) |
 | `~/.claude/` (all but `settings.json`) | Claude Code's prompt history (`history.jsonl`), session transcripts (`projects/`), caches. Never linked, never committed |
+| `~/.ollama/` | Ollama's downloaded models (gigabytes each) and logs |
+| `~/.gemini/` | Antigravity CLI's settings and rules; its sign-in is in the macOS keychain |
+| `~/.config/agent-deck/`, `~/.local/share/agent-deck/` | Agent Deck's config and session list |
 
 ## Decisions at a glance
 
@@ -63,6 +68,9 @@ This document has two jobs:
 | Self-updating apps | **The app updates itself** | Two updaters means drift; macOS also blocks Homebrew from modifying some apps |
 | AI coding agent | Claude Code, **Homebrew cask (stable channel)** | In the Brewfile; updates itself through Homebrew via one env var; no Node dependency |
 | Agent permissions | **Start in Manual**; commits and pushes don't ask | See every action while learning; Claude commits and pushes for you, and each project's deny rules and GitHub rulesets keep it off `main` |
+| Local model | Ollama **formula**, served on demand; `gemma4:12b`, or `qwen3.5:4b` while Docker runs | No menu-bar app or login item holding memory; the model is picked to fit 16 GB beside Docker (Phase 12) |
+| Free coding agent | Antigravity CLI (`agy`), **Homebrew cask** | Free Google plan takes small jobs; Homebrew updates it like everything else |
+| Agent dashboard | Agent Deck from **homebrew-core**, not its author's tap | Same tool, no third-party tap to trust |
 
 ---
 
@@ -579,6 +587,80 @@ Proof of auto-update comes later: `brew list --cask --versions claude-code` show
 
 ---
 
+## Phase 12: More AI agents (Ollama, Antigravity CLI, Agent Deck)
+
+The multi-AI workflow: Claude Code does the hard coding, free agents take small jobs, and they hand off through each repo's `AGENTS.md` and `docs/status.md` instead of talking to each other. All three tools below are in the Brewfile (Phase 2); this phase is first runs and checks. Codex CLI (the backup agent) waits until a ChatGPT plan is chosen.
+
+### 12a. Memory budget (Mac mini M4, 16 GB)
+
+Apple Silicon shares one pool of memory between the CPU and the GPU. macOS 26 lets the GPU use about 12.7 GB of it, and macOS and open apps want 4 to 5 GB. Colima's VM takes up to the 4 GB it was started with (Phase 9a), and Docker Desktop up to its 4 GB setting. So:
+
+| Docker | Model | Download | Why |
+|---|---|---|---|
+| Off | `gemma4:12b` | 7.7 GB | Best of seven models tested on a 16 GB M4 mini (Dec 2026); stays fully on the GPU up to 64K context; handles tool calls |
+| On | `qwen3.5:4b` | 3.3 GB | Leaves room for Colima's 4 GB, with 32K context |
+
+Rules of thumb: one model loaded at a time; stop Docker (`colima stop`) before a long session with the 12B model; most 14B models at agent-sized context, and `gpt-oss:20b`, spill onto the CPU here and crawl. Don't raise the GPU limit with `sysctl iogpu.wired_limit_mb`: raising it enough to matter leaves macOS about 3 GB.
+
+### 12b. Ollama
+
+The formula is the plain server and CLI, with no menu-bar app or login item, so nothing holds memory until you start it. `OLLAMA_CONTEXT_LENGTH=32768` in `zsh/zprofile` replaces Ollama's 4096-token default, which is too short for coding agents. It's read when the server starts.
+
+```bash
+ollama serve                 # in its own Ghostty tab; Ctrl+C stops it. Listens on 127.0.0.1:11434 only
+ollama pull gemma4:12b       # in another tab; once
+ollama pull qwen3.5:4b       # once, for days Docker is running
+ollama run gemma4:12b "Write a TypeScript function that reverses a string."
+```
+
+A model unloads itself after 5 idle minutes; `ollama stop <model>` frees it at once. Models live in `~/.ollama/models` (about 11 GB for both); `ollama rm <model>` deletes one.
+
+### 12c. Antigravity CLI
+
+```bash
+agy                          # first run opens the browser: sign in with your Google account (free plan)
+```
+
+- Start it inside a project folder; it reads that repo's `AGENTS.md`. Never start it in `~` or `~/dotfiles` for the same reason as Claude Code's trust prompt (Phase 11a).
+- Keep its default of asking before edits while you learn what it does with a task.
+- Global rules for every project can go in `~/.gemini/AGENTS.md` later; nothing is there yet.
+- The cask turns off its self-updater: `brew upgrade --cask antigravity-cli`, never `agy update`.
+
+### 12d. Agent Deck
+
+A terminal dashboard of agent sessions (Claude Code, Codex, Antigravity CLI and others), each in its own tmux session, so one screen shows which agent is busy, waiting or done.
+
+```bash
+cd ~/<projects>/the-portfolio-site
+agent-deck add . -c claude   # a Claude Code session for this repo
+agent-deck                   # the dashboard; n makes a session, Enter attaches
+```
+
+Agent Deck knows Claude Code and Codex by name; Antigravity CLI is a custom tool in `~/.config/agent-deck/config.toml`:
+
+```toml
+[tools.agy]
+command = "agy"
+```
+
+Leave its conductor sessions, notifier daemon and chat integrations off: they run agents unattended, and Agent Deck's own README warns that Claude's plan limits assume ordinary individual use. Its web view (`agent-deck web`) listens on 127.0.0.1 only.
+
+### Verify
+
+```bash
+which -a ollama agy agent-deck tmux    # each only under /opt/homebrew/bin
+echo $OLLAMA_CONTEXT_LENGTH            # 32768 (new login shell)
+ollama ps                              # while a model answers: PROCESSOR 100% GPU
+ollama list                            # gemma4:12b, qwen3.5:4b
+agy --version
+agent-deck --version
+git -C ~/dotfiles status --short       # empty
+```
+
+If `ollama ps` shows a CPU/GPU split, the model doesn't fit: stop Docker or switch to `qwen3.5:4b`.
+
+---
+
 ## Phase 10: Final check and upkeep
 
 ```bash
@@ -587,6 +669,7 @@ brew bundle check --no-upgrade --file=~/dotfiles/Brewfile
 brew bundle check --no-upgrade --file=~/dotfiles/Brewfile.local
 mise doctor | tail -1
 claude doctor | grep -i "issues"     # No installation issues found
+ollama --version && agy --version && agent-deck --version
 ssh -T git@github.com
 docker context show
 git -C ~/dotfiles status -sb        # ## main...origin/main
@@ -600,6 +683,7 @@ git -C ~/dotfiles status -sb        # ## main...origin/main
 - **After launching Docker Desktop or OrbStack:** `git -C ~/dotfiles status` and `docker context use colima`.
 - **Committing:** `git add <file>`, `git diff --staged`, `git commit`, `git push`. Starship's `⇡` means unpushed commits.
 - **Claude Code** updates itself through Homebrew. Homebrew keeps old versions on disk; `brew cleanup` now and then.
+- **Ollama, Antigravity CLI, Agent Deck** update with `brew upgrade` (`brew upgrade --cask antigravity-cli` for the cask). Old Ollama models stay on disk until `ollama rm`.
 - **After Claude Code changes its settings** (`/config`, a permission prompt answer): `git -C ~/dotfiles status`, then review and commit or `git restore`.
 
 ---
