@@ -13,6 +13,10 @@ fi
 # app triggers its own updates through Homebrew (one updater, no drift).
 export CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1
 
+# Ollama's default context is 4096 tokens, too short for a coding agent's prompt.
+# 32K fits the models SETUP.md picks for 16 GB (Phase 12); read when `ollama serve` starts.
+export OLLAMA_CONTEXT_LENGTH=32768
+
 # Machine-specific login settings (not committed)
 [[ -f "$HOME/.zprofile.local" ]] && source "$HOME/.zprofile.local"
 

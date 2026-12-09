@@ -45,6 +45,10 @@ brew "ollama"
 
 # AI coding agent CLI (stable channel; ~1 week behind latest, skips bad releases)
 cask "claude-code"
+# Free coding agent (agy) for small jobs; Homebrew updates it, not `agy update`
+cask "antigravity-cli"
+# Terminal dashboard of running agent sessions; pulls in tmux
+brew "agent-deck"
 
 # ---- Browsers ----
 cask "google-chrome"
