@@ -10,6 +10,92 @@
   "agentPushNotifEnabled": true,
   "statusLine": {
     "type": "command",
-    "command": "input=$(cat); cwd=$(echo \"$input\" | jq -r '.workspace.current_dir // .cwd'); case \"$cwd\" in \"$HOME\"*) dir=\"~${cwd#$HOME}\";; *) dir=\"$cwd\";; esac; br=$(git -C \"$cwd\" --no-optional-locks symbolic-ref --short HEAD 2>/dev/null || git -C \"$cwd\" --no-optional-locks rev-parse --short HEAD 2>/dev/null); printf '\\033[1;36m%s\\033[0m' \"$dir\"; [ -n \"$br\" ] && printf ' on \\033[1;35m %s\\033[0m' \"$br\"; exit 0"
+    "command": "/opt/homebrew/bin/agent-deck -p default usage statusline-wrap -- sh -c 'input=$(cat); cwd=$(echo \"$input\" | jq -r '\"'\"'.workspace.current_dir // .cwd'\"'\"'); case \"$cwd\" in \"$HOME\"*) dir=\"~${cwd#$HOME}\";; *) dir=\"$cwd\";; esac; br=$(git -C \"$cwd\" --no-optional-locks symbolic-ref --short HEAD 2\u003e/dev/null || git -C \"$cwd\" --no-optional-locks rev-parse --short HEAD 2\u003e/dev/null); printf '\"'\"'\\033[1;36m%s\\033[0m'\"'\"' \"$dir\"; [ -n \"$br\" ] \u0026\u0026 printf '\"'\"' on \\033[1;35m %s\\033[0m'\"'\"' \"$br\"; exit 0'"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/homebrew/bin/agent-deck hook-handler",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/homebrew/bin/agent-deck hook-handler"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AGENTDECK_PRETOOL_SYNC=1 /opt/homebrew/bin/agent-deck hook-handler"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AGENTDECK_STOP_SYNC=1 /opt/homebrew/bin/agent-deck hook-handler"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/homebrew/bin/agent-deck hook-handler"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/homebrew/bin/agent-deck hook-handler",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/homebrew/bin/agent-deck hook-handler",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/opt/homebrew/bin/agent-deck hook-handler"
+          }
+        ]
+      }
+    ]
   }
 }

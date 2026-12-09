@@ -630,18 +630,37 @@ agy                          # first run opens the browser: sign in with your Go
 
 A terminal dashboard of agent sessions (Claude Code, Codex, Antigravity CLI and others), each in its own tmux session, so one screen shows which agent is busy, waiting or done.
 
+Run it once **before** writing its config: if `~/.config/agent-deck/config.toml` already exists on the first run, Agent Deck takes the Mac for an upgrade from before v1.16.34 (it writes `existing` to `~/.local/share/agent-deck/install-kind`) and fills in that era's defaults, which skip Claude Code's permission prompts and trust every folder.
+
+```bash
+agent-deck                   # first run: creates its config; q quits
+```
+
+Then set `~/.config/agent-deck/config.toml` to this. The two safety switches are spelled out so the file is right whatever Agent Deck decided on its first run:
+
+```toml
+[tools.agy]                  # Antigravity CLI; Agent Deck knows Claude Code and Codex by name
+command = "agy"
+
+[claude]
+dangerous_mode = false       # true starts Claude Code with --dangerously-skip-permissions
+
+[security]
+auto_trust_folders = false   # true pre-trusts every folder a session starts in (Phase 11a)
+```
+
 ```bash
 cd ~/<projects>/the-portfolio-site
 agent-deck add . -c claude   # a Claude Code session for this repo
 agent-deck                   # the dashboard; n makes a session, Enter attaches
 ```
 
-Agent Deck knows Claude Code and Codex by name; Antigravity CLI is a custom tool in `~/.config/agent-deck/config.toml`:
+**It edits Claude Code's settings.** The first time the dashboard runs, it offers to install hooks so it can tell whether a Claude session is busy, waiting or done. Accepting writes them into `~/.claude/settings.json`, which is this repo's `claude/settings.json` (Phase 11b), so they're committed here:
 
-```toml
-[tools.agy]
-command = "agy"
-```
+- `agent-deck hook-handler` on eight events (SessionStart, UserPromptSubmit, PreToolUse, Stop, PermissionRequest, Notification, SessionEnd, PreCompact). They run in every Claude Code session, including ones Agent Deck didn't start; PreToolUse and Stop make Claude wait for them. Agent Deck documents them as status detection only.
+- The `statusLine` command is wrapped in `agent-deck -p default usage statusline-wrap -- …`, which records each session's model, context and plan usage and then runs the original command unchanged. It keeps a copy of the unwrapped one in `agent-deck-statusline-backup.json`.
+
+`agent-deck hooks status` shows what's installed. To stop using Agent Deck, run `agent-deck hooks uninstall` (it restores the status line), set `hooks_enabled = false` under `[claude]` so it doesn't offer them again, and commit the resulting `claude/settings.json`. If Agent Deck rewrites the file after an upgrade, review the diff in `git status` like any other settings change.
 
 Leave its conductor sessions, notifier daemon and chat integrations off: they run agents unattended, and Agent Deck's own README warns that Claude's plan limits assume ordinary individual use. Its web view (`agent-deck web`) listens on 127.0.0.1 only.
 
@@ -654,6 +673,8 @@ ollama ps                              # while a model answers: PROCESSOR 100% G
 ollama list                            # gemma4:12b, qwen3.5:4b
 agy --version
 agent-deck --version
+agent-deck hooks status                # Status: INSTALLED, Config: ~/.claude/settings.json
+grep -E 'dangerous_mode|auto_trust_folders' ~/.config/agent-deck/config.toml   # both = false
 git -C ~/dotfiles status --short       # empty
 ```
 
