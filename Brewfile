@@ -10,16 +10,16 @@ brew "git"                      # newer than Apple's bundled git
 brew "gh"                       # GitHub CLI: auth, PRs, issues from the terminal
 brew "mise"                     # runtime manager: Node, pnpm, Python, global CLIs
 brew "starship"                 # prompt
-brew "zsh-autosuggestions"
-brew "zsh-syntax-highlighting"
+brew "zsh-autosuggestions"      # gray history-based suggestions while typing (sourced in zsh/zshrc)
+brew "zsh-syntax-highlighting"  # colors valid/invalid commands as you type (sourced last in zsh/zshrc)
 brew "fzf"                      # fuzzy finder; Ctrl+R history search
 brew "ripgrep"                  # fast grep (rg)
 brew "fd"                       # fast find
 brew "jq"                       # JSON on the command line
 brew "bat"                      # cat with syntax highlighting
-brew "tree"
-brew "wget"
-brew "tlrc"
+brew "tree"                     # directory listings as a tree
+brew "wget"                     # download files from URLs on the command line
+brew "tlrc"                     # simplified man pages (replaces deprecated tldr)
 brew "age"                      # file encryption (project dependency)
 brew "typos-cli"                # spell checker; pre-commit hooks and check scripts run it
 brew "gitleaks"                 # secret scanner; pre-commit hooks and check scripts run it
@@ -32,8 +32,8 @@ cask "docker-desktop"           # learning; free under Docker's personal/small-b
 cask "orbstack"                 # learning; free for personal, non-commercial use only
 
 # ---- Terminal & editor ----
-cask "ghostty"
-cask "visual-studio-code"
+cask "ghostty"                  # primary terminal (free, native, fast; config in ghostty/config)
+cask "visual-studio-code"       # primary editor (Settings Sync + vscode/extensions.txt)
 # cask "cursor"                 # uncomment when you're ready to switch
 
 # ---- Productivity ----
@@ -53,19 +53,19 @@ brew "agent-deck"
 brew "opencode"
 
 # ---- Browsers ----
-cask "google-chrome"
-cask "firefox@developer-edition"
+cask "google-chrome"            # primary browser and Chromium DevTools for web dev
+cask "firefox@developer-edition"  # cross-browser testing and Firefox DevTools
 
 # ---- API & database tools ----
 cask "bruno"                    # source of truth: collections live in your repos
 cask "postman"                  # learning/familiarity; keep real secrets out of synced envs
-cask "beekeeper-studio"
+cask "beekeeper-studio"         # database GUI for SQLite and Postgres
 
 # ---- Design & recording ----
-cask "figma"
+cask "figma"                    # UI design and inspecting design files
 cask "kap"                      # screen recording; demo GIFs for READMEs and PRs
 cask "keycastr"                 # shows keystrokes on screen while recording
 brew "ffmpeg"                   # trim, crop, re-encode recordings (e.g. MOV -> MP4 for LinkedIn)
 
 # ---- Fonts ----
-cask "font-jetbrains-mono-nerd-font"
+cask "font-jetbrains-mono-nerd-font"  # monospace font with icons for Ghostty and VS Code terminal
