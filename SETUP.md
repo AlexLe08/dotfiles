@@ -33,6 +33,8 @@ This document has two jobs:
 | `mise/config.toml` | `~/.config/mise/config.toml` | Global Node, pnpm, Python |
 | `claude/settings.json` | `~/.claude/settings.json` | Claude Code user settings: update channel, Manual start mode |
 | `AGENTS.md`, `CLAUDE.md` | n/a | Rules for AI agents editing this repo (Claude Code reads `AGENTS.md` through `CLAUDE.md`) |
+| `scripts/new-worktree.sh`, `scripts/cleanup-merged.sh` | n/a | A worktree per agent task, outside the live checkout, and removing it after the merge (Phase 12f) |
+| `.claude/settings.json`, `.claude/hooks/` | n/a | Claude Code's settings for working on this repo: no pushes to `main`, no edits in the live checkout (Phase 12f) |
 | `docs/status.md` | n/a | Where an agent's work on this repo stands, for the next agent |
 | `vscode/extensions.txt` | n/a | Short core list of editor extensions |
 
@@ -545,7 +547,7 @@ claude
 ```
 
 - Log in with the **Claude subscription** account, not Console/API.
-- The trust prompt is per folder. Never trust `~` (that's your SSH keys) or `~/dotfiles` (shell, Git and SSH config).
+- The trust prompt is per folder. Never trust `~` (that's your SSH keys) or `~/dotfiles` (shell, Git and SSH config). A worktree of this repo under `~/dotfiles-worktrees/` (12f) is fine: it's a copy, linked into nothing.
 - The status bar should show `⏸ manual mode on`. If it offers to make auto mode your default, decline.
 
 ### 11b. Permission model
@@ -625,7 +627,7 @@ A model unloads itself after 5 idle minutes; `ollama stop <model>` frees it at o
 agy                          # first run opens the browser: sign in with your Google account (free plan)
 ```
 
-- Start it inside a project folder; it reads that repo's `AGENTS.md`. Never start it in `~` or `~/dotfiles` for the same reason as Claude Code's trust prompt (Phase 11a).
+- Start it inside a project folder; it reads that repo's `AGENTS.md`. Never start it in `~` or `~/dotfiles` for the same reason as Claude Code's trust prompt (Phase 11a); for this repo, start it in a worktree (12f).
 - Keep its default of asking before edits while you learn what it does with a task.
 - Global rules for every project can go in `~/.gemini/AGENTS.md` later; nothing is there yet.
 - The cask turns off its self-updater: `brew upgrade --cask antigravity-cli`, never `agy update`.
@@ -722,6 +724,31 @@ agent-deck                     # Enter attaches
 
 OpenCode runs on the free-agent side of the workflow: issues labelled `agent:free`, branches and PRs only, and Claude Code reviews before you merge.
 
+### 12f. Agents on this repo: a worktree per task
+
+`~/dotfiles` is the live configuration, so no agent works in it: an edit there changes the shell, Git and SSH at once, and a branch switch swaps every linked file. It stays on `main`. Each task gets a worktree instead, the same way the other repos do it, but beside the checkout rather than inside it, so nothing an agent does lands under `~/dotfiles`:
+
+```bash
+cd ~/dotfiles
+scripts/new-worktree.sh agy/brewfile-why-comments   # fetches; adds ~/dotfiles-worktrees/agy-brewfile-why-comments
+cd ~/dotfiles-worktrees/agy-brewfile-why-comments
+agy -i                                              # or claude, or opencode; reads AGENTS.md
+```
+
+The script only fetches and adds the worktree; it changes no file in `~/dotfiles`. The branch has no upstream, so a bare `git push` can't reach `main`; agents push with `git push -u origin <branch>`.
+
+After you merge the PR, apply it and clean up:
+
+```bash
+git -C ~/dotfiles pull --ff-only      # the merge reaches the live config here, and only here
+cd ~/dotfiles && scripts/cleanup-merged.sh          # dry run: what it would remove
+scripts/cleanup-merged.sh --apply     # removes merged worktrees and their local branches
+```
+
+It removes a worktree only when its remote branch is gone and its change is on `main` (squash merges included), and refuses one with uncommitted files.
+
+**What enforces it.** `AGENTS.md` gives every agent the rule. Claude Code also gets a hook, in this repo's `.claude/settings.json`: `.claude/hooks/no-live-edits.sh` refuses any file edit inside the checkout that `~/.zshrc` links to, so a session started in `~/dotfiles` by mistake can't change it, while one in a worktree can. It doesn't check shell commands, and Antigravity CLI and OpenCode have no such hook; for them the rule in `AGENTS.md` is the guard, and `git -C ~/dotfiles status -sb` (`## main...origin/main`, nothing else) is the check.
+
 ### Verify
 
 ```bash
@@ -736,6 +763,7 @@ agent-deck hooks status                # Status: INSTALLED, Config: ~/.claude/se
 grep -E 'dangerous_mode|auto_trust_folders' ~/.config/agent-deck/config.toml   # both = false
 grep -c '"ask"' ~/.config/opencode/opencode.jsonc   # 2
 git -C ~/dotfiles status --short       # empty
+git -C ~/dotfiles branch --show-current  # main
 ```
 
 If `ollama ps` shows a CPU/GPU split, the model doesn't fit: stop Docker or switch to `qwen3.5:4b`.
@@ -763,6 +791,7 @@ git -C ~/dotfiles status -sb        # ## main...origin/main
 - **Homebrew can't modify some apps** when run from a terminal without macOS's **App Management** permission (`chown: ... Operation not permitted`). Prefer the app's own updater. Granting App Management to the terminal lets *any* command there modify apps; only do it if you truly need it.
 - **After launching Docker Desktop or OrbStack:** `git -C ~/dotfiles status` and `docker context use colima`.
 - **Committing:** `git add <file>`, `git diff --staged`, `git commit`, `git push`. Starship's `⇡` means unpushed commits.
+- **After merging an agent's PR here:** `git -C ~/dotfiles pull --ff-only`, then `scripts/cleanup-merged.sh --apply` (12f).
 - **Claude Code** updates itself through Homebrew. Homebrew keeps old versions on disk; `brew cleanup` now and then.
 - **Ollama, Antigravity CLI, Agent Deck, OpenCode** update with `brew upgrade` (`brew upgrade --cask antigravity-cli` for the cask). Old Ollama models stay on disk until `ollama rm`.
 - **After Claude Code changes its settings** (`/config`, a permission prompt answer): `git -C ~/dotfiles status`, then review and commit or `git restore`.
