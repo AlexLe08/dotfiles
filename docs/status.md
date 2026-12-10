@@ -7,15 +7,14 @@ the history.
 
 - Updated: 2026-12-10 by claude
 - Issue: none
-- Branch: `claude/project-thread-6rcb3u`: OpenCode in the Brewfile
-  (homebrew-core) and `SETUP.md` Phase 12e (64K context with Docker
-  off, `~/.config/opencode/opencode.jsonc` that asks before edits and
-  shell commands, Agent Deck session). PR open, waiting on Alex.
-- Done: Phase 12a-12d, verified on the Mac earlier.
-- Next: after merge, Alex runs `brew bundle`, writes the OpenCode config
-  and runs 12e's first run and Verify on the Mac. Open issue #7 also
-  edits the Brewfile (different lines).
+- Branch: `claude/project-thread-l8wax3`, PR open: a worktree per agent
+  task (`scripts/new-worktree.sh`, `scripts/cleanup-merged.sh`), the
+  `AGENTS.md` rule, and a Claude Code hook refusing edits in the live
+  checkout (`SETUP.md` 12f). Waits on the owner's review and merge.
+- Done: Phase 12, verified on the Mac (Ollama, Antigravity CLI, Agent
+  Deck with its hooks committed, OpenCode in 12e).
+- Next: after the merge, `git -C ~/dotfiles pull --ff-only` on the Mac;
+  agents then take `agent:free` issues (#7) in a worktree.
 - Open questions: whether to add Codex CLI, which waits on a ChatGPT
   plan. Whether to `ollama rm gemma4:e4b-it-q4_K_M` (6.6 GB, from
-  earlier testing). Whether OpenCode's status shows correctly in Agent
-  Deck (not checked from the docs).
+  earlier testing).

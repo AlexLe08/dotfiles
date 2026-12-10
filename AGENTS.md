@@ -17,9 +17,13 @@ configuration.
 
 ## Rules
 
-- Work in a cloud session or a separate clone, never in the live
-  `~/dotfiles` checkout: its files are linked into `$HOME`, so an edit
-  there changes the shell, Git and SSH at once (`SETUP.md`, Phase 11a).
+- Never work in the live `~/dotfiles` checkout: its files are linked
+  into `$HOME`, so an edit there changes the shell, Git and SSH at once
+  (`SETUP.md`, Phase 11a). It stays on `main`: never edit its files,
+  switch its branch or start an agent in it. On the Mac, each task gets
+  a worktree (see Workflow); a cloud session works in its own checkout.
+  For Claude Code, `.claude/hooks/no-live-edits.sh` refuses edits there;
+  every other agent keeps this rule by itself.
 - Never run `bootstrap.sh`, `macos.sh`, `brew bundle`, `brew install`,
   `mise install`, `colima` or anything else that installs or changes the
   Mac. Write the change and the steps; the owner runs them.
@@ -42,6 +46,15 @@ configuration.
 
 - `main` takes changes through PRs; the owner merges. Never push to
   `main`.
+- On the Mac, each task starts in a new worktree:
+  `scripts/new-worktree.sh <branch>` branches from the latest
+  `origin/main` with no upstream, into `~/dotfiles-worktrees/<branch, /
+  as ->`, outside the live checkout. Start the agent there. With no
+  upstream, a bare `git push` can't hit `main`; push with
+  `git push -u origin <branch>`.
+- Once the PR has merged, the owner runs `scripts/cleanup-merged.sh`
+  (a dry run), then `--apply`, from `~/dotfiles`, to remove its worktree
+  and local branch.
 - Commit subjects and PR titles start with the area: `SETUP:`,
   `Brewfile:`, `mise:`, `zsh:`, `AGENTS:` and so on.
 - Stage files by name and check `git diff --staged` before committing,
