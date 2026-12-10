@@ -36,7 +36,7 @@ xargs -L1 code --install-extension < vscode/extensions.txt
 
 # 8. Containers: SETUP.md, Phase 9 (Colima start flags, SSD mount)
 
-# 9. AI agents: SETUP.md, Phases 11 and 12 (Claude Code login; Ollama model, Antigravity CLI, Agent Deck)
+# 9. AI agents: SETUP.md, Phases 11 and 12 (Claude Code login; Ollama model, Antigravity CLI, Agent Deck, OpenCode)
 ```
 
 ## Conventions

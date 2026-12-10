@@ -49,6 +49,7 @@ This document has two jobs:
 | `~/.ollama/` | Ollama's downloaded models (gigabytes each) and logs |
 | `~/.gemini/` | Antigravity CLI's settings and rules; its sign-in is in the macOS keychain |
 | `~/.config/agent-deck/`, `~/.local/share/agent-deck/` | Agent Deck's config and session list |
+| `~/.config/opencode/` | OpenCode's settings (Phase 12e) |
 
 ## Decisions at a glance
 
@@ -71,6 +72,7 @@ This document has two jobs:
 | Local model | Ollama **formula**, served on demand; `gemma4:12b`, or `qwen3.5:4b` while Docker runs | No menu-bar app or login item holding memory; the model is picked to fit 16 GB beside Docker (Phase 12) |
 | Free coding agent | Antigravity CLI (`agy`), **Homebrew cask** | Free Google plan takes small jobs; Homebrew updates it like everything else |
 | Agent dashboard | Agent Deck from **homebrew-core**, not its author's tap | Same tool, no third-party tap to trust |
+| Local coding agent | OpenCode from **homebrew-core**, not its author's tap; local Ollama models only | No account, no API spend, code stays on the Mac; the core formula trails the tap by a little, which is fine for a tool that takes small jobs |
 
 ---
 
@@ -587,9 +589,9 @@ Proof of auto-update comes later: `brew list --cask --versions claude-code` show
 
 ---
 
-## Phase 12: More AI agents (Ollama, Antigravity CLI, Agent Deck)
+## Phase 12: More AI agents (Ollama, Antigravity CLI, Agent Deck, OpenCode)
 
-The multi-AI workflow: Claude Code does the hard coding, free agents take small jobs, and they hand off through each repo's `AGENTS.md` and `docs/status.md` instead of talking to each other. All three tools below are in the Brewfile (Phase 2); this phase is first runs and checks. Codex CLI (the backup agent) waits until a ChatGPT plan is chosen.
+The multi-AI workflow: Claude Code does the hard coding, free agents take small jobs, and they hand off through each repo's `AGENTS.md` and `docs/status.md` instead of talking to each other. All four tools below are in the Brewfile (Phase 2); this phase is first runs and checks. Codex CLI (the backup agent) waits until a ChatGPT plan is chosen.
 
 ### 12a. Memory budget (Mac mini M4, 16 GB)
 
@@ -599,6 +601,8 @@ Apple Silicon shares one pool of memory between the CPU and the GPU. macOS 26 le
 |---|---|---|---|
 | Off | `gemma4:12b` | 7.7 GB | Best of seven models tested on a 16 GB M4 mini (Dec 2026); stays fully on the GPU up to 64K context; handles tool calls |
 | On | `qwen3.5:4b` | 3.3 GB | Leaves room for Colima's 4 GB, with 32K context |
+
+OpenCode (12e) wants at least 64K context, which only the 12B model with Docker off has room for.
 
 Rules of thumb: one model loaded at a time; stop Docker (`colima stop`) before a long session with the 12B model; most 14B models at agent-sized context, and `gpt-oss:20b`, spill onto the CPU here and crawl. Don't raise the GPU limit with `sysctl iogpu.wired_limit_mb`: raising it enough to matter leaves macOS about 3 GB.
 
@@ -639,7 +643,7 @@ agent-deck                   # first run: creates its config; q quits
 Then set `~/.config/agent-deck/config.toml` to this. The two safety switches are spelled out so the file is right whatever Agent Deck decided on its first run:
 
 ```toml
-[tools.agy]                  # Antigravity CLI; Agent Deck knows Claude Code and Codex by name
+[tools.agy]                  # Antigravity CLI; Agent Deck knows Claude Code, Codex and OpenCode by name
 command = "agy"
 
 [claude]
@@ -664,17 +668,73 @@ agent-deck                   # the dashboard; n makes a session, Enter attaches
 
 Leave its conductor sessions, notifier daemon and chat integrations off: they run agents unattended, and Agent Deck's own README warns that Claude's plan limits assume ordinary individual use. Its web view (`agent-deck web`) listens on 127.0.0.1 only.
 
+### 12e. OpenCode
+
+An open-source terminal coding agent that runs the Ollama models from 12b, so a small job costs nothing and the code never leaves the Mac. It finds Ollama on `127.0.0.1:11434` by itself: no account, no API key, no provider setup. Don't connect a cloud provider or sign in to one; the point is local models.
+
+**Context.** OpenCode needs at least 64K tokens of context, twice the 32K that `zsh/zprofile` sets. Raise it for the session only, by starting the server with the variable in front, rather than changing `zprofile`: 12a only found room for `qwen3.5:4b` at 32K while Docker runs.
+
+| Docker | OpenCode |
+|---|---|
+| Off (`colima stop`) | `gemma4:12b` at 64K, fully on the GPU (12a) |
+| On | Not for repo work: `qwen3.5:4b` only has room for 32K, below OpenCode's minimum. Use `agy` or Claude Code instead |
+
+```bash
+colima stop                                   # if it's running
+OLLAMA_CONTEXT_LENGTH=65536 ollama serve      # in its own Ghostty tab, instead of plain `ollama serve`
+```
+
+**Settings.** Write `~/.config/opencode/opencode.jsonc` (OpenCode's global config, applied to every project) by hand, like Agent Deck's:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/gemma4:12b",
+  // Homebrew updates OpenCode, not OpenCode itself (default "notify")
+  "update": "disable",
+  // Its default "build" agent edits and runs commands without asking; ask first while you learn it, like agy (12c)
+  "permissions": [
+    { "action": "edit", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "*", "effect": "ask" }
+  ]
+}
+```
+
+This is the version 2 config (the formula is 2.x): `permissions` is a list of rules and `shell` replaced `bash`. Older guides, including Ollama's own OpenCode page, show the 1.x keys (`permission`, `provider` with `@ai-sdk/openai-compatible`); don't copy those.
+
+**First run** (with the server above running):
+
+```bash
+mkdir -p /tmp/oc-test && cd /tmp/oc-test     # a scratch folder, never ~ or ~/dotfiles (Phase 11a)
+opencode run --model ollama/gemma4:12b "Reply with the word ready."
+ollama ps                                     # CONTEXT 65536, PROCESSOR 100% GPU
+```
+
+In a real repo, start `opencode` in the project folder; it reads that repo's `AGENTS.md`. `Tab` switches between its `build` agent and the read-only `plan` agent; `/models` picks another model for that session only. `ollama launch opencode` also starts it with a model picker, but Agent Deck starts `opencode` directly, so the settings file above is what counts.
+
+**In Agent Deck:**
+
+```bash
+cd ~/<projects>/the-portfolio-site
+agent-deck add . -c opencode   # an OpenCode session for this repo
+agent-deck                     # Enter attaches
+```
+
+OpenCode runs on the free-agent side of the workflow: issues labelled `agent:free`, branches and PRs only, and Claude Code reviews before you merge.
+
 ### Verify
 
 ```bash
-which -a ollama agy agent-deck tmux    # each only under /opt/homebrew/bin
+which -a ollama agy agent-deck tmux opencode   # each only under /opt/homebrew/bin
 echo $OLLAMA_CONTEXT_LENGTH            # 32768 (new login shell)
 ollama ps                              # while a model answers: PROCESSOR 100% GPU
 ollama list                            # gemma4:12b, qwen3.5:4b
 agy --version
 agent-deck --version
+opencode --version                     # 2.x
 agent-deck hooks status                # Status: INSTALLED, Config: ~/.claude/settings.json
 grep -E 'dangerous_mode|auto_trust_folders' ~/.config/agent-deck/config.toml   # both = false
+grep -c '"ask"' ~/.config/opencode/opencode.jsonc   # 2
 git -C ~/dotfiles status --short       # empty
 ```
 
@@ -690,7 +750,7 @@ brew bundle check --no-upgrade --file=~/dotfiles/Brewfile
 brew bundle check --no-upgrade --file=~/dotfiles/Brewfile.local
 mise doctor | tail -1
 claude doctor | grep -i "issues"     # No installation issues found
-ollama --version && agy --version && agent-deck --version
+ollama --version && agy --version && agent-deck --version && opencode --version
 ssh -T git@github.com
 docker context show
 git -C ~/dotfiles status -sb        # ## main...origin/main
@@ -704,7 +764,7 @@ git -C ~/dotfiles status -sb        # ## main...origin/main
 - **After launching Docker Desktop or OrbStack:** `git -C ~/dotfiles status` and `docker context use colima`.
 - **Committing:** `git add <file>`, `git diff --staged`, `git commit`, `git push`. Starship's `⇡` means unpushed commits.
 - **Claude Code** updates itself through Homebrew. Homebrew keeps old versions on disk; `brew cleanup` now and then.
-- **Ollama, Antigravity CLI, Agent Deck** update with `brew upgrade` (`brew upgrade --cask antigravity-cli` for the cask). Old Ollama models stay on disk until `ollama rm`.
+- **Ollama, Antigravity CLI, Agent Deck, OpenCode** update with `brew upgrade` (`brew upgrade --cask antigravity-cli` for the cask). Old Ollama models stay on disk until `ollama rm`.
 - **After Claude Code changes its settings** (`/config`, a permission prompt answer): `git -C ~/dotfiles status`, then review and commit or `git restore`.
 
 ---

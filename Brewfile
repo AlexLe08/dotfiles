@@ -49,6 +49,8 @@ cask "claude-code"
 cask "antigravity-cli"
 # Terminal dashboard of running agent sessions; pulls in tmux
 brew "agent-deck"
+# Open-source coding agent that runs local Ollama models, at no cost (homebrew-core, not its author's tap)
+brew "opencode"
 
 # ---- Browsers ----
 cask "google-chrome"
