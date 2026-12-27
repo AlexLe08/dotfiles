@@ -766,7 +766,7 @@ cd ~/dotfiles-worktrees/agy-brewfile-why-comments
 agy -i                                              # or claude, or opencode; reads AGENTS.md
 ```
 
-The script only fetches and adds the worktree; it changes no file in `~/dotfiles`. The branch has no upstream, so a bare `git push` can't reach `main`; agents push with `git push -u origin <branch>`.
+The script only fetches and adds the worktree; it changes no file in `~/dotfiles`. Never run `bootstrap.sh` from a worktree: it links every config to the checkout it runs from, and `cleanup-merged.sh` later deletes the worktree, leaving the links pointing at nothing. `bootstrap.sh` refuses to (it exits before changing anything, `--dry-run` included); run it from `~/dotfiles`. The branch has no upstream, so a bare `git push` can't reach `main`; agents push with `git push -u origin <branch>`.
 
 After you merge the PR, apply it and clean up:
 
@@ -833,6 +833,7 @@ git -C ~/dotfiles status -sb        # ## main...origin/main
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| `bootstrap.sh` backs up every config and relinks it, though the last dry run said `ok` | An earlier run from a worktree pointed the links there (older `bootstrap.sh` without the worktree check) | Run it from `~/dotfiles`; it puts the links back. The backups are only symlinks: `ls -l ~/.dotfiles-backup/<timestamp>` shows where they pointed |
 | `extra command-line argument "#"`, or words after `#` passed to a command | zsh doesn't allow comments in typed commands by default | `setopt INTERACTIVE_COMMENTS` (in `zshrc`) |
 | Ghostty: `invalid value "true  # ..."` | Ghostty doesn't support end-of-line comments | Comments on their own line; `ghostty +validate-config` |
 | Command output takes over the screen; `q` to quit | A pager (`less`) | `git --no-pager ...`, `psql -P pager=off` |
