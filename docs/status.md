@@ -7,24 +7,28 @@ the history.
 
 - Updated: 2026-12-27 by claude
 - Issue: none (asked for directly by the owner)
-- Branch: `claude/open-in-vscode`: tracks the "Open in VS Code" Finder
-  Quick Action in `automator/` and has `bootstrap.sh` copy it (not link
-  it) into `~/Library/Services/` with a new `copy()`. `copy()` was tested
-  on macOS with `/bin/bash` 3.2 against temporary folders (dry run, first
-  install, re-run, backup of a changed copy, a symlink in the way, a
-  missing source). SETUP.md Phase 7 and the README's conventions explain
-  it. No `vscode/settings.json`: Settings Sync already carries
-  `"workbench.startupEditor": "terminal"`. Waits on the owner's merge.
+- Branch: `claude/bootstrap-worktree-guard`: `bootstrap.sh` now exits
+  before changing anything (`--dry-run` included) when run from a
+  worktree instead of the main checkout. Why: on 2026-12-27 a run from
+  the #12 worktree pointed every config at it, and deleting the worktree
+  left the links pointing at nothing until a run from `~/dotfiles` fixed
+  them. The check was tested on its own (worktree refused; main checkout,
+  main checkout through a symlink, a folder with no `.git`, and no `git`
+  on PATH all pass). SETUP.md Phase 12f and Troubleshooting mention it.
+  Waits on the owner's merge.
 - Done: Phase 12, the worktree workflow (#9), a why-comment on every
-  `Brewfile` entry (#10).
+  `Brewfile` entry (#10), the "Open in VS Code" Quick Action tracked in
+  `automator/` and copied by `bootstrap.sh` (#11), its folder icon (#12).
+  The live configs are linked into `~/dotfiles` again and the Quick
+  Action is `ok`.
 - Next: merge, `git -C ~/dotfiles pull --ff-only`, then
-  `./bootstrap.sh --dry-run` from `~/dotfiles` should print `ok` for
-  `~/Library/Services/Open in VS Code.workflow`; then
-  `scripts/cleanup-merged.sh`. The live checkout has an uncommitted
-  change to `git/gitignore_global` (`**/.claude/.cc-writes/`) that isn't
-  part of this branch.
+  `scripts/cleanup-merged.sh` (and `--apply`) from `~/dotfiles`. The
+  backups `~/.dotfiles-backup/20261227-125508` and `20261227-125529`
+  hold only symlinks and can be deleted.
 - Open questions: whether to add Codex CLI, which waits on a ChatGPT
   plan. Whether to `ollama rm gemma4:e4b-it-q4_K_M` (6.6 GB, from
   earlier testing). Whether the guessed `Brewfile` reasons (`tree`,
   `wget`, `google-chrome`, `firefox@developer-edition`, `figma`) match
-  how Alex uses them.
+  how Alex uses them. Whether `**/.claude/.cc-writes/` belongs in
+  `git/gitignore_global` (it was an uncommitted edit in the live
+  checkout, since dropped).

@@ -14,6 +14,19 @@ BACKUP_DIR="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 DRY_RUN=false
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=true
 
+# Run only from the main checkout. Links point at the checkout this script
+# runs from, so running it in a worktree (~/dotfiles-worktrees/...) points
+# every config at a folder that cleanup-merged.sh later deletes. The first
+# entry of `git worktree list` is always the main checkout. Without Git or
+# a .git (a downloaded copy), there are no worktrees, so nothing to check.
+if main_checkout="$(git -C "$DOTFILES" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')" \
+  && [[ -n "$main_checkout" ]] \
+  && [[ "$(cd "$DOTFILES" && pwd -P)" != "$(cd "$main_checkout" && pwd -P)" ]]; then
+  echo "bootstrap.sh: this is a worktree ($DOTFILES)." >&2
+  echo "Run it from the main checkout instead: cd $main_checkout && ./bootstrap.sh" >&2
+  exit 1
+fi
+
 run() {
   if $DRY_RUN; then echo "    would run: $*"; else "$@"; fi
 }
