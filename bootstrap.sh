@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Symlinks dotfiles into $HOME. Safe to re-run.
+# Symlinks dotfiles into $HOME (and copies the one Automator Quick Action,
+# which can't be a link). Safe to re-run.
 # Any existing file is moved to ~/.dotfiles-backup/<timestamp>/ before linking.
 #
 # Usage:
@@ -47,6 +48,39 @@ link() {
   if $DRY_RUN; then echo "would link $dest -> $src"; else echo "linked   $dest -> $src"; fi
 }
 
+# Copies a bundle instead of linking it. Used for the Automator Quick
+# Action: a .workflow is a folder, Automator may replace a symlink with a
+# real folder when it saves, and Finder may not pick up a linked Quick
+# Action. So edits made in Automator don't reach the repo by themselves:
+# rsync them back (SETUP.md, Phase 7). A copy that differs from the repo
+# is backed up and replaced, like any file link() replaces.
+copy() {
+  local src="$DOTFILES/$1"
+  local dest="$2"
+
+  if [[ ! -e "$src" ]]; then
+    echo "MISSING  $src (skipped)"
+    return
+  fi
+
+  if [[ ! -L "$dest" ]] && diff -rq "$src" "$dest" >/dev/null 2>&1; then
+    echo "ok       $dest"
+    return
+  fi
+
+  if [[ -e "$dest" || -L "$dest" ]]; then
+    local backup_name
+    backup_name="$(echo "${dest#"$HOME"/}" | tr '/' '_')"
+    echo "backup   $dest -> $BACKUP_DIR/$backup_name"
+    run mkdir -p "$BACKUP_DIR"
+    run mv "$dest" "$BACKUP_DIR/$backup_name"
+  fi
+
+  run mkdir -p "$(dirname "$dest")"
+  run cp -R "$src" "$dest"
+  if $DRY_RUN; then echo "would copy $src -> $dest"; else echo "copied   $src -> $dest"; fi
+}
+
 $DRY_RUN && echo "DRY RUN: nothing will be changed."
 echo "Linking from $DOTFILES"
 echo
@@ -67,6 +101,9 @@ link mise/config.toml      "$HOME/.config/mise/config.toml"
 # Claude Code: link ONLY the settings file. Never ~/.claude itself, which holds
 # prompt history and session transcripts that must never enter Git.
 link claude/settings.json  "$HOME/.claude/settings.json"
+# Finder Quick Action: copied, not linked (see copy() above). Never link
+# ~/Library or ~/Library/Services themselves.
+copy "automator/Open in VS Code.workflow" "$HOME/Library/Services/Open in VS Code.workflow"
 
 # Identity file is per-machine and never committed. Create it once.
 if [[ ! -f "$HOME/.gitconfig.local" ]]; then
