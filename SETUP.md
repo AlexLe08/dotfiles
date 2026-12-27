@@ -21,7 +21,7 @@ This document has two jobs:
 | Path | Becomes | Purpose |
 |---|---|---|
 | `Brewfile` | n/a | Dev tools and apps, safe to publish |
-| `bootstrap.sh` | n/a | Symlinks configs into `$HOME`; backs up anything it replaces; has `--dry-run` |
+| `bootstrap.sh` | n/a | Symlinks configs into `$HOME` (copies the one Quick Action); backs up anything it replaces; has `--dry-run` |
 | `macos.sh` | n/a | macOS preferences via `defaults write` |
 | `zsh/zprofile` | `~/.zprofile` | Login shells: Homebrew env, Claude Code's auto-update flag, then `.zprofile.local`, then Docker Desktop's CLI first on PATH |
 | `zsh/zshrc` | `~/.zshrc` | Unique PATH, completions, history, editor, mise, Starship, fzf, plugins |
@@ -37,6 +37,7 @@ This document has two jobs:
 | `.claude/settings.json`, `.claude/hooks/` | n/a | Claude Code's settings for working on this repo: no pushes to `main`, no edits in the live checkout (Phase 12f) |
 | `docs/status.md` | n/a | Where an agent's work on this repo stands, for the next agent |
 | `vscode/extensions.txt` | n/a | Short core list of editor extensions |
+| `automator/Open in VS Code.workflow` | `~/Library/Services/Open in VS Code.workflow` (a **copy**, not a link) | Finder Quick Action: opens the selected folders in VS Code (Phase 7) |
 
 **Not in the repo, on purpose:**
 
@@ -418,12 +419,36 @@ Key user settings (Settings Sync carries these):
 "files.insertFinalNewline": true,
 "editor.renderWhitespace": "trailing",
 "[markdown]": { "files.trimTrailingWhitespace": false },
-"terminal.integrated.fontFamily": "JetBrainsMono Nerd Font"
+"terminal.integrated.fontFamily": "JetBrainsMono Nerd Font",
+"workbench.startupEditor": "terminal"
 ```
 
-Why: Prettier is set **per language**, not globally, so Python files don't hit a formatter that can't handle them. `requireConfig` stops Prettier reformatting projects that don't use it. `onFocusChange` instead of `afterDelay`, because format-on-save does **not** run on `afterDelay` auto-saves. The Markdown exception exists because two trailing spaces are a line break there.
+Why: Prettier is set **per language**, not globally, so Python files don't hit a formatter that can't handle them. `requireConfig` stops Prettier reformatting projects that don't use it. `onFocusChange` instead of `afterDelay`, because format-on-save does **not** run on `afterDelay` auto-saves. The Markdown exception exists because two trailing spaces are a line break there. `startupEditor: "terminal"` opens a terminal instead of the Welcome page when a window has nothing else to show. There is no `vscode/settings.json` in the repo: Settings Sync already carries the user settings (checked on the Mac in December 2026: Sync is on, the Settings resource is synced, and the last synced copy has `startupEditor`), and a second copy would drift.
 
 **Cursor later:** uncomment its Brewfile line; it imports VS Code's setup in one click; it uses Open VSX, so some Microsoft extensions aren't available. Change `core.editor` and `EDITOR` to `cursor --wait` in the same commit.
+
+### Finder Quick Action: Open in VS Code
+
+`automator/Open in VS Code.workflow` is an Automator Quick Action: right-click one or more folders in Finder → Quick Actions → **Open in VS Code**. It receives folders in Finder, passes input as arguments, and runs one Run Shell Script action (`/bin/zsh`):
+
+```bash
+open -a "Visual Studio Code" "$@"
+```
+
+Why a Quick Action: VS Code doesn't appear under Finder's Open With for folders on this Mac, and OpenInTerminal adds an app, permissions and possible flakiness for a one-line script.
+
+**It's copied, not symlinked** (the one exception to "configs are symlinked"). A `.workflow` is a bundle (a folder), Automator may replace a symlink with a real folder when it saves, and it isn't confirmed that Finder picks up a symlinked Quick Action. `bootstrap.sh`'s `copy()` puts it in `~/Library/Services/`: `ok` when the installed copy matches the repo, otherwise it backs the installed one up to `~/.dotfiles-backup/<timestamp>/` and copies the repo's. Never link `~/Library` or `~/Library/Services` themselves.
+
+So an edit made in Automator stays in `~/Library/Services` until you sync it back. Do that in a worktree (never the live checkout), then commit through a PR:
+
+```bash
+rsync -a --delete ~/Library/Services/"Open in VS Code.workflow" automator/
+git diff --stat automator/
+```
+
+**`bootstrap.sh` replaces edits that weren't synced back**: it backs them up first, so they're recoverable from `~/.dotfiles-backup/`, but the installed copy becomes the repo's again. `./bootstrap.sh --dry-run` shows `backup` instead of `ok` for the workflow when that would happen.
+
+On a new Mac, if it doesn't show up in Finder's right-click menu, tick it under Quick Actions → **Customize…**.
 
 ### Verify
 
@@ -432,6 +457,12 @@ git commit --allow-empty      # in a scratch repo: VS Code opens; closing the ta
 ```
 
 Prettier test with a `.ts` file: blank lines are cleaned in a project with a Prettier config, untouched in one without.
+
+```bash
+diff -rq ~/dotfiles/automator/"Open in VS Code.workflow" ~/Library/Services/"Open in VS Code.workflow" && echo same
+```
+
+In Finder, right-click a folder → Quick Actions → Open in VS Code: VS Code opens that folder.
 
 ---
 

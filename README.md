@@ -43,6 +43,9 @@ xargs -L1 code --install-extension < vscode/extensions.txt
 
 - Configs are **symlinked**, so tools that edit their own config edit this repo, and
   apps that edit them show up in `git status`.
+  One exception: the Finder Quick Action in `automator/` is **copied** to
+  `~/Library/Services/`, because Automator may replace a symlinked bundle when it
+  saves. Edits made in Automator need syncing back by hand (SETUP.md, Phase 7).
 - Machine-specific or private settings go in files that are never committed:
   `~/.gitconfig.local`, `~/.zprofile.local`, `~/.zshrc.local`, `~/.ssh/config.local`,
   and `~/dotfiles/Brewfile.local`.
