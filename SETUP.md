@@ -23,8 +23,8 @@ This document has two jobs:
 | `Brewfile` | n/a | Dev tools and apps, safe to publish |
 | `bootstrap.sh` | n/a | Symlinks configs into `$HOME` (copies the one Quick Action); backs up anything it replaces; has `--dry-run` |
 | `macos.sh` | n/a | macOS preferences via `defaults write` |
-| `zsh/zprofile` | `~/.zprofile` | Login shells: Homebrew env, Claude Code's auto-update flag, then `.zprofile.local`, then Docker Desktop's CLI first on PATH |
-| `zsh/zshrc` | `~/.zshrc` | Unique PATH, completions, history, editor, mise, Starship, fzf, plugins |
+| `zsh/zprofile` | `~/.zprofile` | Login shells: Homebrew env, Claude Code's auto-update flag (for Homebrew's owner only), then `.zprofile.local`, then Docker Desktop's CLI first on PATH |
+| `zsh/zshrc` | `~/.zshrc` | Unique PATH, completions (no "insecure directories" question for a user who doesn't own Homebrew), history, editor, mise, Starship, fzf, plugins |
 | `git/gitconfig` | `~/.gitconfig` | Shared Git behavior (no identity) |
 | `git/gitconfig.local.example` | `~/.gitconfig.local` | Template for identity and signing (copied once, never committed) |
 | `git/gitignore_global` | `~/.gitignore_global` | macOS junk ignored in every repo |
@@ -45,7 +45,7 @@ This document has two jobs:
 |---|---|
 | `~/dotfiles/Brewfile.local` | Personal apps (media, chat, games). Backed up by Time Machine, not GitHub |
 | `~/.gitconfig.local` | Name, email, signing key, signing switches, `allowed_signers` path |
-| `~/.zprofile.local` | Machine-specific login settings (e.g. OrbStack's shell integration) |
+| `~/.zprofile.local` | Machine-specific login settings (e.g. OrbStack's shell integration); in the agents' user, its tokens (Phase 13) |
 | `~/.zshrc.local` | Machine-specific interactive settings (currently unused) |
 | `~/.ssh/config.local` | Machine-specific SSH includes (e.g. OrbStack's `orb` host) |
 | `~/.claude/` (all but `settings.json`) | Claude Code's prompt history (`history.jsonl`), session transcripts (`projects/`), caches. Never linked, never committed |
@@ -71,7 +71,7 @@ This document has two jobs:
 | `docker` CLI | Docker Desktop's (`~/.docker/bin`), first on PATH | Doesn't depend on a learning tool staying installed |
 | Self-updating apps | **The app updates itself** | Two updaters means drift; macOS also blocks Homebrew from modifying some apps |
 | AI coding agent | Claude Code, **Homebrew cask (stable channel)** | In the Brewfile; updates itself through Homebrew via one env var; no Node dependency |
-| Agent permissions | **Start in Manual**; commits and pushes don't ask | See every action while learning; Claude commits and pushes for you, and each project's deny rules and GitHub rulesets keep it off `main` |
+| Agent permissions | **Start in Manual**; commits and pushes don't ask | See every action while learning; Claude commits and pushes for you, and each project's deny rules and GitHub rulesets keep it off `main`; agents run as a **separate Standard macOS user** (Phase 13), so they can't reach your keychain logins whatever the deny rules say |
 | Local model | Ollama **formula**, served on demand; `gemma4:12b`, or `qwen3.5:4b` while Docker runs | No menu-bar app or login item holding memory; the model is picked to fit 16 GB beside Docker (Phase 12) |
 | Free coding agent | Antigravity CLI (`agy`), **Homebrew cask** | Free Google plan takes small jobs; Homebrew updates it like everything else |
 | Agent dashboard | Agent Deck from **homebrew-core**, not its author's tap | Same tool, no third-party tap to trust |
@@ -567,7 +567,7 @@ Already installed (Brewfile, Phase 2) and configured (`claude/settings.json`, li
 
 **Why the Homebrew cask:** the native `curl | bash` installer lives outside the Brewfile and edits shell config; the npm package only downloads the same native binary, so Node adds nothing. The `claude-code` cask tracks the **stable** channel (about a week behind latest, skips releases with major regressions). `claude-code@latest` exists; don't use it for real work.
 
-**Updates:** casks don't self-update. `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1` in `zsh/zprofile` lets Claude Code run `brew upgrade claude-code` itself when a new version ships: one updater (Homebrew), triggered by the app. `autoUpdatesChannel: "stable"` in settings keeps the update check matching the cask.
+**Updates:** casks don't self-update. `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1` in `zsh/zprofile` lets Claude Code run `brew upgrade claude-code` itself when a new version ships: one updater (Homebrew), triggered by the app. It's set only for the user who owns Homebrew; another user, such as the agents' (Phase 13), can't run `brew upgrade`. `autoUpdatesChannel: "stable"` in settings keeps the update check matching the cask.
 
 ### 11a. First launch and login
 
@@ -609,7 +609,7 @@ Commits and pushes don't ask: Claude makes them for you. Each project's `.claude
 which -a claude                                   # only /opt/homebrew/bin/claude
 claude doctor                                     # Package manager: homebrew; Auto-updates: Managed by
                                                   # package manager; channel: stable; No installation issues found
-echo $CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE     # 1
+echo $CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE     # 1 (as Homebrew's owner; unset for the agents' user, Phase 13)
 ls -la ~/.claude/settings.json                    # -> ~/dotfiles/claude/settings.json
 git -C ~/dotfiles status --short                  # empty
 ```
@@ -801,6 +801,129 @@ If `ollama ps` shows a CPU/GPU split, the model doesn't fit: stop Docker or swit
 
 ---
 
+## Phase 13: A separate macOS user for agents
+
+Coding agents run as their own **Standard** macOS user, not as you. Run as you, an agent can reach everything your account can: your keychain logins (`gh`'s token, Git's credentials), whatever its deny rules say, since those cover its own tools and not every program a shell command starts (Phase 11b). A second user has its own keychain and can't read your home. **Never make it an Administrator**: an admin can `sudo` its way back to everything.
+
+What the agents' GitHub account is, which token it holds and with which scopes, belongs to each project: projects document their own. This phase is the Mac's side, the same for every project. Below, `<owner>` is your short name, `<agents-user>` the new user's, and `/Volumes/<drive>` an external drive you keep projects or files on.
+
+### 13a. Close your files first
+
+Every standard user is in the group `staff`, and macOS creates homes as `drwxr-x---` with group `staff`, so a new user can list your home. Close it:
+
+```bash
+chmod 700 ~                  # as <owner>
+```
+
+**External drives.** With "Ignore ownership on this volume" on, any user can read and write everything on the drive. Turn it off: Finder, select the drive, Get Info (Cmd+I), Sharing & Permissions, untick **Ignore ownership on this volume**.
+
+Files written while it was on carry uid 99 (`_unknown`), which macOS shows as owned by **whoever looks**. From your account they look like yours, so no check from there finds them. Look from the agents' user once it exists (13b), where they look like its own:
+
+```bash
+sudo -iu <agents-user>
+ls -lna /Volumes/<drive>                              # its uid where yours should be
+find /Volumes/<drive> -maxdepth 2 -user "$(id -u)"    # every one of them
+exit
+```
+
+Fix them from your account: give the folders back to you, then close the private ones.
+
+```bash
+sudo chown -R <owner>:staff "/Volumes/<drive>/<folder>"    # each folder that find listed
+chmod 700 "/Volumes/<drive>/<private-folder>"
+```
+
+The drive's own system items at its root need their macOS owners back, not yours:
+
+| Item | Owner |
+|---|---|
+| `.fseventsd`, `.DocumentRevisions-V100` | `root:wheel` |
+| `.Spotlight-V100` | `root:_mds_stores` |
+| `.Trashes`, `.TemporaryItems` | `<owner>:staff` |
+
+Even `sudo chown` on those is refused ("Operation not permitted") unless the terminal has **Full Disk Access**. Grant it for these commands only:
+
+1. Close every shell of the agents' user first: a `sudo -iu` shell inherits the terminal app's access.
+2. System Settings, Privacy & Security, Full Disk Access: turn on the terminal app (Ghostty), and relaunch it when asked.
+3. Run the `chown`s from the table (`sudo chown root:wheel /Volumes/<drive>/.fseventsd` and so on).
+4. Turn Full Disk Access off again, then quit and relaunch the terminal app so the access is really gone.
+
+### 13b. The user, and a terminal into it
+
+System Settings, Users & Groups, Add User: **Standard**, a short name such as `agents`, its own password. You never need to log in to it at the login window: work in it from your own terminal.
+
+```bash
+sudo -iu <agents-user>       # a login shell as that user, in its home; exit returns to yours
+```
+
+`sudo` must run that shell in its own pseudo-terminal (`use_pty`). Without one, a program in the agents' shell could push keystrokes into your terminal, where they'd run as you. It's on by default since sudo 1.9.14 (macOS 26 ships 1.9.17); set it explicitly anyway, so a change of default can't turn it off:
+
+```bash
+echo 'Defaults use_pty' | sudo tee /etc/sudoers.d/use_pty >/dev/null
+sudo chmod 440 /etc/sudoers.d/use_pty
+sudo visudo -c               # every file must say "parsed OK"; fix or delete the file if not
+```
+
+Then `tty` in your shell and `tty` inside `sudo -iu <agents-user>` must print two different devices.
+
+### 13c. Its shell, tools and identity
+
+Inside `sudo -iu <agents-user>`, this repo goes in the same way as on a new Mac, with less of it:
+
+```bash
+git clone https://github.com/<you>/dotfiles.git ~/dotfiles && cd ~/dotfiles
+./bootstrap.sh --dry-run && ./bootstrap.sh
+mise install
+```
+
+- **Skip the Brewfile and `macos.sh`.** Homebrew isn't writable by this user, and the tools it installed already work for every user. `zsh/zprofile` doesn't set Claude Code's auto-update flag here and `zsh/zshrc` loads Homebrew's completions without the "insecure directories" question, both because this user doesn't own Homebrew. (If an earlier setup put `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=0` in its `~/.zprofile.local`, delete that line: it's no longer needed.)
+- **Identity** in its own `~/.gitconfig.local` (bootstrap copied the example): the name and noreply email of the account the agents commit as. Delete the `signingkey` line and leave signing commented out: this user has no SSH key, and Git reaches GitHub over HTTPS through `gh` (the credential helpers in `git/gitconfig`).
+- **Tokens** in its `~/.zprofile.local`, readable by it alone, typed with `read -s` so they never reach the screen or the shell history:
+
+```bash
+touch ~/.zprofile.local && chmod 600 ~/.zprofile.local
+read -rs 'tok?GH_TOKEN: ' && print -r -- "export GH_TOKEN='$tok'" >> ~/.zprofile.local; unset tok; echo
+claude setup-token           # log in in the browser; prints a long-lived token
+read -rs 'tok?CLAUDE_CODE_OAUTH_TOKEN: ' && print -r -- "export CLAUDE_CODE_OAUTH_TOKEN='$tok'" >> ~/.zprofile.local; unset tok; echo
+exit                         # then sudo -iu <agents-user> again, so the login shell reads them
+```
+
+`GH_TOKEN` is the agents' GitHub account's token (each project says which scopes). `claude setup-token` is needed because Claude Code's interactive login doesn't stick under `sudo -iu`. A setup-token login doesn't bring the claude.ai connectors.
+
+### 13d. Projects: its own clones
+
+Clone each project into this user's home (`~/code/<project>`) and work there. Never share your checkouts with it: in a checkout it can write to, an agent could plant a Git hook or change a script that you later run as yourself.
+
+A file it needs from your checkout, such as a project's `.env`, goes over with `sudo` from your account. The copy belongs to root until you give it away:
+
+```bash
+sudo cp ~/code/<project>/.env ~<agents-user>/code/<project>/.env
+sudo chown <agents-user>:staff ~<agents-user>/code/<project>/.env
+sudo chmod 600 ~<agents-user>/code/<project>/.env     # a secret: readable by that user only
+```
+
+**Agent Deck.** The hooks in `claude/settings.json` (12d) run as this user too, without errors; they write to its own `~/.local/share/agent-deck/`. Its sessions show in its own Agent Deck, not in yours.
+
+### Verify
+
+As `<agents-user>` (`sudo -iu <agents-user>`, a fresh login shell):
+
+```bash
+gh api user -q .login                              # the agents' GitHub account
+env -u GH_TOKEN gh api user                        # fails: no other login to fall back on
+security find-generic-password -s gh:github.com    # "could not be found"
+ls ~<owner>                                        # Permission denied
+ls "/Volumes/<drive>/<private-folder>"             # Permission denied, for each private folder
+find /Volumes/<drive> -maxdepth 2 -user "$(id -u)" # prints nothing
+[[ -w /opt/homebrew ]] && echo writable || echo "not writable"    # not writable
+echo ${CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE-unset}             # unset
+tty                                                # differs from tty in your own shell
+```
+
+A new shell opens without asking about insecure directories. In your own account, `echo $CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE` still prints `1` (Phase 11).
+
+---
+
 ## Phase 10: Final check and upkeep
 
 ```bash
@@ -847,6 +970,7 @@ git -C ~/dotfiles status -sb        # ## main...origin/main
 | `brew upgrade` on an app: `Operation not permitted` | macOS App Management protection | Use the app's own updater |
 | Global Node version changed by itself | `node = "lts"` follows new LTS releases | Pin a major: `node = "24"` |
 | An app's change landed in an unrelated commit | `git commit -am` stages everything | Stage by name; review `--staged` |
+| New shell asks: `zsh compinit: insecure directories and files ... continue [y] or abort compinit [n]?` | The user doesn't own Homebrew, whose completion folders belong to another user | `zsh/zshrc` passes `-u` to `compinit` for that user (Phase 13); if it still asks, `compaudit` lists the folders |
 | Shell startup got slower | Usually `compinit` | Profile (below) |
 | `brew uninstall`: "already an App at '/opt/homebrew/Caskroom/...'" | A leftover copy in Homebrew's storage folder | Look at both copies first, then `brew uninstall --cask --zap --force <name>` |
 | `git diff` shows nothing for a file you know changed | The file is untracked (never committed); `diff` only compares tracked files | `git status --short` shows it as `??`; commit it first |
