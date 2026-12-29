@@ -883,12 +883,12 @@ mise install
 ```bash
 touch ~/.zprofile.local && chmod 600 ~/.zprofile.local
 read -rs 'tok?GH_TOKEN: ' && print -r -- "export GH_TOKEN='$tok'" >> ~/.zprofile.local; unset tok; echo
-claude setup-token           # log in in the browser; prints a long-lived token
+claude setup-token           # log in in the browser; prints a token valid for one year
 read -rs 'tok?CLAUDE_CODE_OAUTH_TOKEN: ' && print -r -- "export CLAUDE_CODE_OAUTH_TOKEN='$tok'" >> ~/.zprofile.local; unset tok; echo
 exit                         # then sudo -iu <agents-user> again, so the login shell reads them
 ```
 
-`GH_TOKEN` is the agents' GitHub account's token (each project says which scopes). `claude setup-token` is needed because Claude Code's interactive login doesn't stick under `sudo -iu`. A setup-token login doesn't bring the claude.ai connectors.
+`GH_TOKEN` is the agents' GitHub account's token (each project says which scopes). `claude setup-token` is needed because Claude Code's interactive login doesn't stick under `sudo -iu`. Its token lasts **one year** and isn't saved anywhere but this file; when it expires, run `claude setup-token` again and replace the line. A setup-token login can't fetch the claude.ai connectors or start Remote Control sessions; MCP servers configured locally still work (checked against Claude Code's authentication docs, December 2026).
 
 ### 13d. Projects: its own clones
 
@@ -947,6 +947,7 @@ git -C ~/dotfiles status -sb        # ## main...origin/main
 - **Committing:** `git add <file>`, `git diff --staged`, `git commit`, `git push`. Starship's `⇡` means unpushed commits.
 - **After merging an agent's PR here:** `git -C ~/dotfiles pull --ff-only`, then `scripts/cleanup-merged.sh --apply` (12f).
 - **Claude Code** updates itself through Homebrew. Homebrew keeps old versions on disk; `brew cleanup` now and then.
+- **The agents' Claude Code token** (Phase 13c) expires a year after `claude setup-token` made it: make a new one in that user and replace it in its `~/.zprofile.local`.
 - **Ollama, Antigravity CLI, Agent Deck, OpenCode** update with `brew upgrade` (`brew upgrade --cask antigravity-cli` for the cask). Old Ollama models stay on disk until `ollama rm`.
 - **After Claude Code changes its settings** (`/config`, a permission prompt answer): `git -C ~/dotfiles status`, then review and commit or `git restore`.
 
