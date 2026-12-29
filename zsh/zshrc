@@ -9,7 +9,15 @@ if [[ -n "$HOMEBREW_PREFIX" ]]; then
   # Docker CLI completions (shipped by Docker Desktop), if present
   [[ -d "$HOME/.docker/completions" ]] && FPATH="$HOME/.docker/completions:$FPATH"
 fi
-autoload -Uz compinit && compinit
+# For a user who doesn't own Homebrew (the agents' user, SETUP.md Phase 13), compinit
+# would ask about "insecure directories" in every new shell: Homebrew's completion
+# folders belong to another user. They're writable only by that owner, so -u loads
+# them without asking. This can't live in ~/.zshrc.local, which is sourced after compinit.
+if [[ -n "$HOMEBREW_PREFIX" && ! -O "$HOMEBREW_PREFIX" ]]; then
+  autoload -Uz compinit && compinit -u
+else
+  autoload -Uz compinit && compinit
+fi
 
 # ---- History ----
 HISTFILE="$HOME/.zsh_history"
