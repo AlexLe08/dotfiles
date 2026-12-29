@@ -13,7 +13,7 @@ the history.
   `compinit -u` when Homebrew's prefix belongs to another user, so that user's
   shells stop asking about insecure directories. Both were tried as a
   non-owner in a throwaway `HOME` (old: the question, flag `1`; new: no
-  question, flag unset); not yet as the owner. SETUP.md and README follow in the next commit.
+  question, flag unset); not yet as the owner. SETUP.md has the new Phase 13 (closing the owner's files, the user, `use_pty`, its dotfiles and tokens, its own clones, Verify), Phase 11's notes on the flag, the Decisions line and a Troubleshooting row; README's quick start points to it.
   The agents' user couldn't push here (on purpose): it left a patch for the
   owner to apply, push and open as a PR.
 - Done: Phase 12, the worktree workflow (#9), a why-comment on every
