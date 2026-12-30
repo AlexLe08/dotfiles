@@ -31,11 +31,12 @@ This document has two jobs:
 | `ssh/config` | `~/.ssh/config` | Includes `~/.ssh/config.local`, then GitHub key + Keychain |
 | `ghostty/config` | `~/.config/ghostty/config` | Font, Option-as-Alt, theme |
 | `mise/config.toml` | `~/.config/mise/config.toml` | Global Node, pnpm, Python |
-| `claude/settings.json` | `~/.claude/settings.json` | Claude Code user settings: update channel, Manual start mode |
+| `claude/settings.json` | `~/.claude/settings.json` | Claude Code user settings: update channel, Manual start mode, Remote Control at startup, and phone pushes when Claude decides or a session waits on you |
 | `AGENTS.md`, `CLAUDE.md` | n/a | Rules for AI agents editing this repo (Claude Code reads `AGENTS.md` through `CLAUDE.md`) |
 | `scripts/new-worktree.sh`, `scripts/cleanup-merged.sh` | n/a | A worktree per agent task, outside the live checkout, and removing it after the merge (Phase 12f) |
 | `.claude/settings.json`, `.claude/hooks/` | n/a | Claude Code's settings for working on this repo: no pushes to `main`, no edits in the live checkout (Phase 12f) |
 | `docs/status.md` | n/a | Where an agent's work on this repo stands, for the next agent |
+| `.github/pull_request_template.md` | n/a | What a PR here says: why, what, what was checked, what to run after merging, what wasn't verified |
 | `vscode/extensions.txt` | n/a | Short core list of editor extensions |
 | `automator/Open in VS Code.workflow` | `~/Library/Services/Open in VS Code.workflow` (a **copy**, not a link) | Finder Quick Action: opens the selected folders in VS Code (Phase 7) |
 
