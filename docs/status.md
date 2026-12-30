@@ -22,7 +22,11 @@ the history.
   Phase 13, the agents' separate macOS user (#15), and its token's
   one-year life (#16).
 - Next: merge, `git -C ~/dotfiles pull --ff-only` in both users, then
-  `scripts/cleanup-merged.sh` (and `--apply`) from `~/dotfiles`.
+  `scripts/cleanup-merged.sh` (and `--apply`) from `~/dotfiles`. After
+  the login PR: Phase 13's Verify as the agents' user, then delete the
+  commented-out `CLAUDE_CODE_OAUTH_TOKEN` line from its
+  `~/.zprofile.local` and revoke that token. Not yet seen working: a push
+  when a session waits on a permission prompt.
 - Open questions: whether to add Codex CLI, which waits on a ChatGPT
   plan. Whether to `ollama rm gemma4:e4b-it-q4_K_M` (6.6 GB, from
   earlier testing). Whether the guessed `Brewfile` reasons (`tree`,
