@@ -46,7 +46,8 @@ This document has two jobs:
 |---|---|
 | `~/dotfiles/Brewfile.local` | Personal apps (media, chat, games). Backed up by Time Machine, not GitHub |
 | `~/.gitconfig.local` | Name, email, signing key, signing switches, `allowed_signers` path |
-| `~/.zprofile.local` | Machine-specific login settings (e.g. OrbStack's shell integration); in the agents' user, its tokens (Phase 13) |
+| `~/.zprofile.local` | Machine-specific login settings (e.g. OrbStack's shell integration); in the agents' user, its GitHub token (Phase 13) |
+| `/Library/Application Support/ClaudeCode/managed-settings.json` | Claude Code settings no user can override: the claude.ai connectors off for every user (Phase 13c) |
 | `~/.zshrc.local` | Machine-specific interactive settings (currently unused) |
 | `~/.ssh/config.local` | Machine-specific SSH includes (e.g. OrbStack's `orb` host) |
 | `~/.claude/` (all but `settings.json`) | Claude Code's prompt history (`history.jsonl`), session transcripts (`projects/`), caches. Never linked, never committed |
@@ -851,7 +852,7 @@ Even `sudo chown` on those is refused ("Operation not permitted") unless the ter
 
 ### 13b. The user, and a terminal into it
 
-System Settings, Users & Groups, Add User: **Standard**, a short name such as `agents`, its own password. You never need to log in to it at the login window: work in it from your own terminal.
+System Settings, Users & Groups, Add User: **Standard**, a short name such as `agents`, its own password. Log in to it at the login window **once**, then log out: that creates its login keychain, where Claude Code keeps its sign-in (13c). After that, work in it from your own terminal.
 
 ```bash
 sudo -iu <agents-user>       # a login shell as that user, in its home; exit returns to yours
@@ -879,17 +880,39 @@ mise install
 
 - **Skip the Brewfile and `macos.sh`.** Homebrew isn't writable by this user, and the tools it installed already work for every user. `zsh/zprofile` doesn't set Claude Code's auto-update flag here and `zsh/zshrc` loads Homebrew's completions without the "insecure directories" question, both because this user doesn't own Homebrew. (If an earlier setup put `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=0` in its `~/.zprofile.local`, delete that line: it's no longer needed.)
 - **Identity** in its own `~/.gitconfig.local` (bootstrap copied the example): the name and noreply email of the account the agents commit as. Delete the `signingkey` line and leave signing commented out: this user has no SSH key, and Git reaches GitHub over HTTPS through `gh` (the credential helpers in `git/gitconfig`).
-- **Tokens** in its `~/.zprofile.local`, readable by it alone, typed with `read -s` so they never reach the screen or the shell history:
+- **Its GitHub token** in its `~/.zprofile.local`, readable by it alone, typed with `read -s` so it never reaches the screen or the shell history:
 
 ```bash
 touch ~/.zprofile.local && chmod 600 ~/.zprofile.local
 read -rs 'tok?GH_TOKEN: ' && print -r -- "export GH_TOKEN='$tok'" >> ~/.zprofile.local; unset tok; echo
-claude setup-token           # log in in the browser; prints a token valid for one year
-read -rs 'tok?CLAUDE_CODE_OAUTH_TOKEN: ' && print -r -- "export CLAUDE_CODE_OAUTH_TOKEN='$tok'" >> ~/.zprofile.local; unset tok; echo
-exit                         # then sudo -iu <agents-user> again, so the login shell reads them
+exit                         # then sudo -iu <agents-user> again, so the login shell reads it
 ```
 
-`GH_TOKEN` is the agents' GitHub account's token (each project says which scopes). `claude setup-token` is needed because Claude Code's interactive login doesn't stick under `sudo -iu`. Its token lasts **one year** and isn't saved anywhere but this file; when it expires, run `claude setup-token` again and replace the line. A setup-token login can't fetch the claude.ai connectors or start Remote Control sessions; MCP servers configured locally still work (checked against Claude Code's authentication docs, December 2026).
+`GH_TOKEN` is the agents' GitHub account's token (each project says which scopes).
+
+- **Claude Code** signs in with your claude.ai account, so that Remote Control works: `claude/settings.json` starts it in every session, and its sessions show in the Claude app next to yours, with pushes to your phone when one waits on you.
+
+```bash
+claude auth login            # log in in the browser; macOS may ask for this user's password to unlock its keychain
+claude                       # then /status: the login method is your claude.ai plan's account
+```
+
+Never put `CLAUDE_CODE_OAUTH_TOKEN` in this user's environment. It outranks that login, and a `claude setup-token` token can't start Remote Control. (If an earlier setup put it in `~/.zprofile.local`, delete the line, then restart the Mac: Claude Code's background-session daemon keeps the environment it started with, so until then its sessions still use the token and Remote Control is refused there.)
+
+After every restart the keychain is locked again: the first `claude` in this user asks for its password and starts signed out. Quit it and start it again.
+
+**Connectors off, for every user.** With this login, your claude.ai connectors (Gmail, Drive, GitHub and others) load into every agent session, and they act as you. Turn them off in Claude Code's managed settings, which no user's settings can override and which this user can't edit:
+
+```bash
+sudo mkdir -p "/Library/Application Support/ClaudeCode"          # as <owner>
+echo '{ "disableClaudeAiConnectors": true }' | sudo tee "/Library/Application Support/ClaudeCode/managed-settings.json"
+```
+
+That turns them off in your own sessions too. Plugins synced from the claude.ai account (`~/.claude/plugins/synced`) still arrive: check what `/mcp` lists.
+
+**Trusted devices.** On claude.ai, in your account settings, turn on **Require trusted devices** and enroll your phone, so a stolen claude.ai sign-in alone can't drive these sessions.
+
+(Checked against Claude Code's Remote Control, authentication and settings docs, December 2026, and set up on a Mac on 2026-12-29 and 30.)
 
 ### 13d. Projects: its own clones
 
@@ -918,10 +941,11 @@ ls "/Volumes/<drive>/<private-folder>"             # Permission denied, for each
 find /Volumes/<drive> -maxdepth 2 -user "$(id -u)" # prints nothing
 [[ -w /opt/homebrew ]] && echo writable || echo "not writable"    # not writable
 echo ${CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE-unset}             # unset
+echo ${CLAUDE_CODE_OAUTH_TOKEN-unset}                             # unset
 tty                                                # differs from tty in your own shell
 ```
 
-A new shell opens without asking about insecure directories. In your own account, `echo $CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE` still prints `1` (Phase 11).
+In `claude` there, `/status` names your claude.ai account as the login method, `/mcp` lists no `claude.ai` servers, and the session shows in the Claude app on your phone. A new shell opens without asking about insecure directories. In your own account, `echo $CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE` still prints `1` (Phase 11).
 
 ---
 
@@ -948,7 +972,7 @@ git -C ~/dotfiles status -sb        # ## main...origin/main
 - **Committing:** `git add <file>`, `git diff --staged`, `git commit`, `git push`. Starship's `⇡` means unpushed commits.
 - **After merging an agent's PR here:** `git -C ~/dotfiles pull --ff-only`, then `scripts/cleanup-merged.sh --apply` (12f).
 - **Claude Code** updates itself through Homebrew. Homebrew keeps old versions on disk; `brew cleanup` now and then.
-- **The agents' Claude Code token** (Phase 13c) expires a year after `claude setup-token` made it: make a new one in that user and replace it in its `~/.zprofile.local`.
+- **After a restart:** no agent session or Remote Control works until the agents' keychain is unlocked: `sudo -iu <agents-user>`, start `claude`, type that user's password when asked, then quit it and start it again (Phase 13c).
 - **Ollama, Antigravity CLI, Agent Deck, OpenCode** update with `brew upgrade` (`brew upgrade --cask antigravity-cli` for the cask). Old Ollama models stay on disk until `ollama rm`.
 - **After Claude Code changes its settings** (`/config`, a permission prompt answer): `git -C ~/dotfiles status`, then review and commit or `git restore`.
 
